@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NITJ Campus Exchange</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@0.441.0/dist/umd/lucide.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<style>
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#f1f5f9;color:#0f172a}
+  .modal{opacity:0;pointer-events:none;transition:opacity .2s ease}
+  .modal.open{opacity:1;pointer-events:auto}
+  .modal .panel{transform:scale(.95) translateY(8px);transition:transform .2s ease}
+  .modal.open .panel{transform:scale(1) translateY(0)}
+  .toast{animation:tin .25s ease}
+  @keyframes tin{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+  .spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .sk{background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  .clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .inp{width:100%;border:1px solid #cbd5e1;border-radius:.75rem;padding:.6rem .85rem;font-size:.875rem;background:#fff;outline:none}
+  .inp:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+  .tab{padding:.5rem 1rem;border-radius:.75rem;font-size:.875rem;font-weight:600;color:#475569;white-space:nowrap;transition:all .15s}
+  .tab:hover{background:#e2e8f0}
+  .tab.on{background:#0f172a;color:#fff}
+  .seg{padding:.35rem .8rem;border-radius:9999px;font-size:.75rem;font-weight:600;border:1px solid #cbd5e1;background:#fff;color:#475569}
+  .seg.on{background:#10b981;border-color:#10b981;color:#fff}
+  #erpBar{display:none}
+  body.erp #erpBar{display:flex}
+  body.erp #app{max-width:1150px;margin:16px auto;border:1px solid #cbd5e1;border-radius:1rem;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.12)}
+  body.embed #hero{display:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="erpBar" class="items-center gap-3 bg-[#0f172a] text-white px-5 py-3 text-sm">
+  <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+  <span class="font-bold">NITJ ERP Portal</span>
+  <span class="text-slate-400">/ Student Services / Campus Exchange</span>
+  <span class="ml-auto text-xs bg-white/10 rounded-full px-3 py-1">ERP preview (simulated)</span>
+</div>
+
+<div id="app" class="bg-slate-100 min-h-screen">
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center gap-3">
+      <div class="flex items-center gap-2.5 mr-auto min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0f172a] text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="repeat" class="w-5 h-5"></i></div>
+        <div class="leading-tight min-w-0">
+          <div class="font-extrabold text-[15px] truncate">NITJ Campus Exchange</div>
+          <div class="text-[11px] text-slate-500 truncate">Lost &amp; Found + Marketplace</div>
+        </div>
+      </div>
+      <span id="adminBadge" class="hidden items-center gap-1 text-xs font-bold bg-amber-100 text-amber-800 rounded-full px-2.5 py-1"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i>Admin</span>
+      <button id="btnErp" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold border border-slate-300 rounded-xl px-3 py-2 hover:bg-slate-100"><i data-lucide="monitor" class="w-4 h-4"></i>Preview ERP Frame</button>
+      <button id="btnPost" class="inline-flex items-center gap-1.5 text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl px-3.5 py-2"><i data-lucide="plus" class="w-4 h-4"></i><span class="hidden sm:inline">Post Item</span></button>
+      <button id="btnLogin" class="inline-flex items-center gap-1.5 text-sm font-bold bg-[#0f172a] text-white rounded-xl px-3.5 py-2"><i data-lucide="log-in" class="w-4 h-4"></i>Log In</button>
+      <div id="userBox" class="hidden items-center gap-2">
+        <div class="hidden sm:block text-right leading-tight max-w-[140px]"><div id="uName" class="text-xs font-bold truncate"></div><div id="uMail" class="text-[10px] text-slate-500 truncate"></div></div>
+        <button id="btnLogout" title="Log out" class="p-2 rounded-xl border border-slate-300 hover:bg-slate-100"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BANNED -->
+  <div id="banBanner" class="hidden bg-red-50 border-b border-red-200 text-red-800 text-sm px-4 py-3">
+    <div class="max-w-6xl mx-auto flex items-center gap-2"><i data-lucide="ban" class="w-4 h-4 shrink-0"></i><span><b>Your account is restricted.</b> An admin has blocked you from posting. You can still browse listings. Contact the campus admin if this is a mistake.</span></div>
+  </div>
+
+  <div id="lockBar" class="hidden bg-red-600 text-white text-sm px-4 py-2"><div class="max-w-6xl mx-auto flex items-center gap-3"><span class="flex-1"><b>Site is paused.</b> Students see a maintenance screen.</span><button id="btnReopen" class="text-xs font-bold bg-white text-red-700 rounded-lg px-3 py-1.5">Re-open site</button></div></div>
+
+  <!-- HERO -->
+  <section id="hero" class="bg-[#0f172a] text-white">
+    <div class="max-w-6xl mx-auto px-4 py-10 md:py-14 grid md:grid-cols-2 gap-8 items-center">
+      <div>
+        <h1 class="text-3xl md:text-4xl font-extrabold leading-tight">Lost it on campus? Someone on campus has probably found it.</h1>
+        <p class="mt-3 text-slate-300 text-sm md:text-base max-w-md">Post lost and found items, or buy and sell cycles, drafters and books with other NITJ students. Contact owners directly on WhatsApp.</p>
+        <div class="mt-5 flex gap-2 flex-wrap">
+          <button data-open-post="lost" class="bg-red-500 hover:bg-red-600 rounded-xl px-4 py-2.5 text-sm font-bold">I lost something</button>
+          <button data-open-post="found" class="bg-emerald-500 hover:bg-emerald-600 rounded-xl px-4 py-2.5 text-sm font-bold">I found something</button>
+          <button data-open-post="sell" class="bg-white/10 hover:bg-white/20 rounded-xl px-4 py-2.5 text-sm font-bold">I want to sell</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="rounded-2xl bg-white/10 p-4"><div id="stLost" class="text-3xl font-extrabold text-red-400">0</div><div class="text-xs text-slate-300 mt-1">Active Lost</div></div>
+        <div class="rounded-2xl bg-white/10 p-4"><div id="stFound" class="text-3xl font-extrabold text-emerald-400">0</div><div class="text-xs text-slate-300 mt-1">Found</div></div>
+        <div class="rounded-2xl bg-white/10 p-4"><div id="stSale" class="text-3xl font-extrabold text-amber-400">0</div><div class="text-xs text-slate-300 mt-1">For Sale</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABS + FILTERS -->
+  <div class="sticky top-16 z-30 bg-slate-100/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 py-3 space-y-3">
+      <div class="flex gap-1 overflow-x-auto" id="tabs">
+        <button class="tab on" data-tab="lf">Lost &amp; Found</button>
+        <button class="tab" data-tab="bs">Buy &amp; Sell</button>
+        <button class="tab" data-tab="my">My Posts</button>
+        <button class="tab hidden" data-tab="admin" id="tabAdmin">Admin Panel</button>
+      </div>
+      <div id="filters" class="flex flex-wrap gap-2 items-center">
+        <div class="relative flex-1 min-w-[180px]"><i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input id="fSearch" class="inp !pl-9" placeholder="Search items..."></div>
+        <select id="fCat" class="inp !w-auto"><option value="">All categories</option></select>
+        <select id="fLoc" class="inp !w-auto"><option value="">All locations</option></select>
+        <button id="btnRefresh" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold border border-slate-300 bg-white rounded-xl px-3 py-2 hover:bg-slate-50">🔄 Refresh</button><div id="fType" class="flex gap-1.5"><button class="seg on" data-ft="all">All</button><button class="seg" data-ft="lost">Lost</button><button class="seg" data-ft="found">Found</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    <div id="feed" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    <div id="adminPanel" class="hidden space-y-6"></div>
+  </main>
+
+  <footer id="footer" class="max-w-6xl mx-auto px-4 pb-8 pt-2 text-xs text-slate-500 space-y-1.5">
+    <p><b class="text-slate-600">Disclaimer:</b> NITJ Campus Exchange is an independent, student-run peer-to-peer bulletin board. It is not officially affiliated with, endorsed by, or operated by Dr B R Ambedkar NIT Jalandhar or its administration. Listings are provided as-is. Users are solely responsible for their own transactions and meetings.</p>
+    <p><b class="text-slate-600">Stay safe:</b> meet in public campus places such as the library, department porches or hostel gates. <button data-open="mTerms" class="underline font-semibold text-slate-600">Terms &amp; Safety Tips</button></p>
+  </footer>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="mAuth" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="panel bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-4"><h2 class="font-extrabold text-lg">Welcome to Campus Exchange</h2><button data-close="mAuth" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="grid grid-cols-3 gap-1 bg-slate-100 rounded-xl p-1 mb-4 text-xs font-bold">
+      <button data-atab="login" class="atab py-2 rounded-lg">Log In</button>
+      <button data-atab="signup" class="atab py-2 rounded-lg">Create Account</button>
+      <button data-atab="reset" class="atab py-2 rounded-lg">Forgot Password</button>
+    </div>
+    <div id="domainNote" class="hidden mb-3 text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">Sign-ups are currently limited to <b>@nitj.ac.in</b> emails.</div>
+    <form id="fAuth" class="space-y-3" novalidate>
+      <div id="rowName"><label class="text-xs font-semibold text-slate-600">Full name</label><input id="aName" class="inp mt-1" placeholder="Your name" autocomplete="name"></div>
+      <div><label class="text-xs font-semibold text-slate-600">Email</label><input id="aEmail" type="email" class="inp mt-1" placeholder="name@nitj.ac.in" autocomplete="email"></div>
+      <div id="rowPass"><label class="text-xs font-semibold text-slate-600">Password</label>
+        <div class="relative mt-1"><input id="aPass" type="password" class="inp !pr-10" placeholder="At least 6 characters" autocomplete="current-password"><button type="button" id="btnEye" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-500"><i data-lucide="eye" class="w-4 h-4"></i></button></div></div>
+      <button id="btnAuth" type="submit" class="w-full bg-[#0f172a] hover:bg-slate-800 text-white font-bold rounded-xl py-2.5 text-sm">Log In</button>
+      <p class="text-[11px] text-slate-500 text-center">By continuing you agree to the <button type="button" data-open="mTerms" class="underline font-semibold">Terms &amp; Safety Tips</button>.</p>
+    </form>
+  </div>
+</div>
+
+<!-- POST MODAL -->
+<div id="mPost" class="modal fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="panel bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6">
+    <div class="flex items-center justify-between mb-4"><h2 class="font-extrabold text-lg">Post an item</h2><button data-close="mPost" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <form id="fPost" class="space-y-3" novalidate>
+      <div class="grid grid-cols-3 gap-2" id="pType">
+        <button type="button" data-pt="lost" class="seg !rounded-xl !py-2">I lost it</button>
+        <button type="button" data-pt="found" class="seg !rounded-xl !py-2">I found it</button>
+        <button type="button" data-pt="sell" class="seg !rounded-xl !py-2">Selling</button>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600">Photo (optional)</label>
+        <label class="mt-1 flex items-center justify-center border-2 border-dashed border-slate-300 rounded-xl h-32 cursor-pointer overflow-hidden hover:border-emerald-400">
+          <input id="pFile" type="file" accept="image/*" class="hidden">
+          <img id="pPrev" class="hidden w-full h-full object-cover" alt="Preview">
+          <span id="pPrevTxt" class="text-xs text-slate-500 flex items-center gap-1.5"><i data-lucide="camera" class="w-4 h-4"></i>Tap to add a photo</span>
+        </label></div>
+      <div><label class="text-xs font-semibold text-slate-600">Title</label><input id="pTitle" maxlength="80" class="inp mt-1" placeholder="e.g. Black Casio calculator"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-semibold text-slate-600">Category</label><select id="pCat" class="inp mt-1"></select></div>
+        <div><label class="text-xs font-semibold text-slate-600">NITJ location</label><select id="pLoc" class="inp mt-1"></select></div>
+      </div>
+      <div id="sellRow" class="hidden grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-semibold text-slate-600">Price (₹)</label><input id="pPrice" type="number" min="0" class="inp mt-1" placeholder="500"></div>
+        <div><label class="text-xs font-semibold text-slate-600">Condition</label><select id="pCond" class="inp mt-1"><option>New</option><option>Like New</option><option selected>Good</option><option>Fair</option></select></div>
+      </div>
+      <div><label class="text-xs font-semibold text-slate-600">Description</label><textarea id="pDesc" rows="3" maxlength="400" class="inp mt-1" placeholder="Colour, marks, brand, when and where..."></textarea></div>
+      <div><label class="text-xs font-semibold text-slate-600">WhatsApp number (10 digits)</label>
+        <div class="flex mt-1"><span class="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-300 bg-slate-50 text-sm text-slate-600">+91</span><input id="pWa" inputmode="numeric" maxlength="10" class="inp !rounded-l-none" placeholder="9876543210"></div></div>
+      <div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs px-3 py-2 flex gap-2"><i data-lucide="shield-check" class="w-4 h-4 shrink-0 mt-0.5"></i><span><b>Safety tip:</b> meet in public campus areas like the library, department porches or hostel gates. Never share OTPs or ID photos.</span></div>
+      <label class="flex items-start gap-2 text-xs text-slate-600"><input id="pAgree" type="checkbox" class="mt-0.5 accent-emerald-600"><span>This post is genuine and I agree to the <button type="button" data-open="mTerms" class="underline font-semibold">Terms &amp; Safety Tips</button>. I am responsible for my own meetings and transactions.</span></label>
+      <button id="btnPublish" type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl py-2.5 text-sm">Publish post</button>
+    </form>
+  </div>
+</div>
+
+<!-- TERMS MODAL -->
+<div id="mTerms" class="modal fixed inset-0 z-[55] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="panel bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+    <div class="flex items-center justify-between mb-3"><h2 class="font-extrabold text-lg">Terms &amp; Safety Tips</h2><button data-close="mTerms" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="space-y-4 text-sm text-slate-600">
+      <section><h3 class="font-bold text-slate-900 mb-1">About</h3><p>NITJ Campus Exchange is a student community project that helps students post lost and found items and buy or sell used things. It is not an official service of NIT Jalandhar and is not affiliated with the institute or its administration.</p></section>
+      <section><h3 class="font-bold text-slate-900 mb-1">Meet safely</h3>
+        <ul class="list-disc pl-5 space-y-1"><li>Meet in public, busy campus places: the Central Library, department porches, hostel gates or the canteen.</li><li>Prefer daytime and bring a friend.</li><li>Check an item properly before you pay. Pay only when you have the item in hand.</li><li>Never share OTPs, passwords, ID card photos or bank details.</li><li>Return found items to the owner in a public place, or hand them to the hostel warden or security.</li></ul></section>
+      <section><h3 class="font-bold text-slate-900 mb-1">Posting rules</h3>
+        <ul class="list-disc pl-5 space-y-1"><li>Post only real items that you own or have found.</li><li>No illegal, prohibited, fake or misleading listings.</li><li>Do not upload photos showing faces, ID numbers or other personal information.</li><li>Admins may remove any post and ban accounts that spread misinformation or spam.</li></ul></section>
+      <section><h3 class="font-bold text-slate-900 mb-1">Your privacy</h3><p>Your WhatsApp number is shown only to logged-in users and only through the WhatsApp button. Your email is never shown on posts. Share only what you are comfortable with.</p></section>
+      <section><h3 class="font-bold text-slate-900 mb-1">Disclaimer</h3><p>This site is provided as-is, with no guarantee about any listing or user. The organisers are not a party to any transaction and are not responsible for losses, disputes, damage or injury arising from meetings or exchanges. You use it at your own risk.</p></section>
+    </div>
+    <button data-close="mTerms" class="mt-5 w-full bg-[#0f172a] text-white font-bold rounded-xl py-2.5 text-sm">Got it</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="mConfirm" class="modal fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="panel bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <h3 id="cTitle" class="font-extrabold text-lg">Are you sure?</h3>
+    <p id="cMsg" class="text-sm text-slate-600 mt-1"></p>
+    <div class="flex gap-2 mt-5"><button id="cNo" class="flex-1 border border-slate-300 rounded-xl py-2 text-sm font-semibold hover:bg-slate-50">Cancel</button><button id="cYes" class="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl py-2 text-sm font-bold">Confirm</button></div>
+  </div>
+</div>
+
+<!-- LOCKDOWN SCREEN (students) -->
+<div id="lockdown" class="hidden fixed inset-0 z-[45] bg-[#0f172a] text-white flex items-center justify-center p-6 text-center">
+  <div class="max-w-sm">
+    <div class="w-14 h-14 rounded-2xl bg-white/10 text-amber-400 flex items-center justify-center mx-auto mb-4"><i data-lucide="wrench" class="w-7 h-7"></i></div>
+    <h2 class="text-2xl font-extrabold">Campus Exchange is paused</h2>
+    <p class="text-slate-300 text-sm mt-2">We are doing maintenance. Please check back soon. Your posts are safe.</p>
+    <button id="btnLockLogin" class="mt-6 text-xs font-bold border border-white/30 rounded-xl px-4 py-2 hover:bg-white/10">Admin log in</button>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div id="toasts" class="fixed bottom-4 right-4 z-[70] space-y-2 w-[calc(100%-2rem)] max-w-sm"></div>
+
+<script>
+"use strict";
+/* ============ CONFIG ============ */
+const NITJ_DOMAIN = "@nitj.ac.in";
+const APPCHECK_SITE_KEY = ""; // optional: paste your reCAPTCHA v3 site key to enable Firebase App Check
+const firebaseConfig = {
+  apiKey: "AIzaSyCJPJGZN_4DykWrRzLOlz4Q-21HIBj4n40",
+  authDomain: "nitj-exchange-system.firebaseapp.com",
+  projectId: "nitj-exchange-system",
+  storageBucket: "nitj-exchange-system.firebasestorage.app",
+  messagingSenderId: "161852947633",
+  appId: "1:161852947633:web:e64e9107294c8f77267690",
+  measurementId: "G-33D5E6EDQF"
+};
+const CATEGORIES = ["Electronics","ID & Keys","Cycles & Hostel","Books & Drafters","Other"];
+const LOCATIONS = ["Mega Boys Hostel","Girls Hostel","Central Library","Main Building","Nescafe / Night Canteen","LT Complex","Sports Complex","Shopping Center","Dispensary"];
+
+/* ============ SAFE HELPERS ============ */
+const $ = (id) => document.getElementById(id);
+const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+const renderIcons = () => { try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) { console.warn("icons", e); } };
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const setHTML = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
+const setText = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+const show = (id, v, disp) => { const el = $(id); if (!el) return; el.classList.toggle("hidden", !v); if (disp) el.classList.toggle(disp, !!v); };
+
+function toast(msg, type) {
+  const box = $("toasts"); if (!box) return;
+  const c = { success: ["bg-emerald-600", "check-circle-2"], error: ["bg-red-600", "alert-circle"], info: ["bg-blue-600", "info"] }[type || "info"];
+  const d = document.createElement("div");
+  d.className = "toast flex items-start gap-2 text-white text-sm font-medium rounded-xl px-4 py-3 shadow-lg " + c[0];
+  d.innerHTML = '<i data-lucide="' + c[1] + '" class="w-4 h-4 mt-0.5 shrink-0"></i><span>' + esc(msg) + "</span>";
+  box.appendChild(d); renderIcons();
+  setTimeout(() => { d.style.transition = "opacity .3s"; d.style.opacity = "0"; setTimeout(() => d.remove(), 300); }, 3800);
+}
+function setBusy(btn, busy, label) {
+  if (!btn) return;
+  if (busy) { btn.dataset.old = btn.innerHTML; btn.disabled = true; btn.classList.add("opacity-70", "cursor-not-allowed"); btn.innerHTML = '<span class="spin mr-2 align-middle"></span>' + esc(label); }
+  else { btn.disabled = false; btn.classList.remove("opacity-70", "cursor-not-allowed"); if (btn.dataset.old != null) btn.innerHTML = btn.dataset.old; renderIcons(); }
+}
+let cbResolve = null;
+function openM(id) { const m = $(id); if (m) m.classList.add("open"); }
+function closeM(id) {
+  const m = $(id); if (m) m.classList.remove("open");
+  if (id === "mConfirm" && cbResolve) { const r = cbResolve; cbResolve = null; r(false); }
+}
+function confirmBox(title, msg, yes) {
+  setText("cTitle", title); setText("cMsg", msg); setText("cYes", yes || "Confirm");
+  openM("mConfirm");
+  return new Promise((res) => { cbResolve = res; });
+}
+function timeAgo(ts) {
+  const ms = ts && ts.toMillis ? ts.toMillis() : Date.now();
+  const s = Math.max(1, Math.floor((Date.now() - ms) / 1000));
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " hr ago"; return Math.floor(s / 86400) + " d ago";
+}
+
+/* ============ STATE ============ */
+const params = new URLSearchParams(location.search);
+const EMBED = params.get("embed") === "true";
+let db = null, auth = null, fbOK = false;
+let user = null, banned = false, bannedList = [], userList = [], reportList = [], lastPost = 0, allPosts = [], maintenance = false, cache = {}, lastFetch = 0, posts = [], loaded = false;
+let domainLock = false, tab = "lf", ftype = "all", ptype = "lost", authTab = "login", pImage = "", unsubBan = null, unsubBanAll = null;
+let adminFlag = false;
+const isAdmin = () => !!user && adminFlag;
+
+try {
+  firebase.initializeApp(firebaseConfig);
+  if (APPCHECK_SITE_KEY) { try { firebase.appCheck().activate(APPCHECK_SITE_KEY, true); } catch (e) { console.warn("App Check", e); } }
+  auth = firebase.auth(); db = firebase.firestore(); fbOK = true;
+} catch (e) { console.error(e); }
+
+/* ============ RENDER ============ */
+function fillSelects() {
+  const opt = (a) => a.map((x) => '<option>' + esc(x) + "</option>").join("");
+  setHTML("fCat", '<option value="">All categories</option>' + opt(CATEGORIES));
+  setHTML("fLoc", '<option value="">All locations</option>' + opt(LOCATIONS));
+  setHTML("pCat", opt(CATEGORIES)); setHTML("pLoc", opt(LOCATIONS));
+}
+function renderStats() {
+  const a = (allPosts.length ? allPosts : posts).filter((p) => p.status !== "resolved");
+  setText("stLost", a.filter((p) => p.type === "lost").length);
+  setText("stFound", a.filter((p) => p.type === "found").length);
+  setText("stSale", a.filter((p) => p.type === "sell").length);
+}
+function skeletons() {
+  return Array.from({ length: 6 }).map(() => '<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden"><div class="sk h-44"></div><div class="p-4 space-y-2"><div class="sk h-4 w-2/3 rounded"></div><div class="sk h-3 w-full rounded"></div><div class="sk h-3 w-1/2 rounded"></div></div></div>').join("");
+}
+function badge(p) {
+  if (p.status === "resolved") return ['bg-slate-500', p.type === "sell" ? "SOLD" : "RETURNED"];
+  return p.type === "lost" ? ["bg-red-500", "LOST"] : p.type === "found" ? ["bg-emerald-500", "FOUND"] : ["bg-amber-500", "FOR SALE"];
+}
+function cardHTML(p, mineView) {
+  const mine = user && p.uid === user.uid, b = badge(p);
+  const img = p.image && /^data:image\/jpeg;base64,/.test(p.image) ? '<img src="' + esc(p.image) + '" alt="' + esc(p.title) + '" class="w-full h-44 object-cover">' : '<div class="h-44 bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="image" class="w-10 h-10"></i></div>';
+  let contact;
+  if (!user) contact = '<button data-act="login" class="flex-1 text-center text-xs font-bold border border-slate-300 rounded-xl py-2 hover:bg-slate-50">Log in to contact</button>';
+  else contact = '<button data-act="wa" data-id="' + p.id + '" class="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl py-2"><i data-lucide="message-circle" class="w-4 h-4"></i>WhatsApp</button>';
+  let acts = "";
+  if (user && !mine) acts += '<button data-act="report" data-id="' + p.id + '" title="Report this post" class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"><i data-lucide="flag" class="w-4 h-4"></i></button>';
+  if (mineView && mine && p.status !== "resolved") acts += '<button data-act="resolve" data-id="' + p.id + '" class="text-xs font-bold border border-emerald-500 text-emerald-700 rounded-xl px-3 py-2 hover:bg-emerald-50">' + (p.type === "sell" ? "Mark Sold" : "Mark Returned") + "</button>";
+  if (mine || isAdmin()) acts += '<button data-act="del" data-id="' + p.id + '" title="Delete" class="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>';
+  const price = p.type === "sell" ? '<div class="flex items-center justify-between"><span class="text-lg font-extrabold text-emerald-700">₹' + esc(p.price) + '</span><span class="text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full px-2 py-0.5">' + esc(p.condition) + "</span></div>" : "";
+  return '<article class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col"><div class="relative">' + img +
+    '<span class="absolute top-3 left-3 text-[11px] font-extrabold text-white rounded-full px-2.5 py-1 ' + b[0] + '">' + b[1] + "</span></div>" +
+    '<div class="p-4 flex-1 flex flex-col gap-2"><h3 class="font-bold text-[15px] leading-snug">' + esc(p.title) + "</h3>" + price +
+    '<div class="flex flex-wrap gap-1.5 text-[11px] text-slate-600"><span class="bg-slate-100 rounded-full px-2 py-0.5">' + esc(p.category) + '</span><span class="bg-slate-100 rounded-full px-2 py-0.5 inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i>' + esc(p.location) + "</span></div>" +
+    '<p class="text-sm text-slate-600 clamp3">' + esc(p.description) + "</p>" +
+    '<div class="text-[11px] text-slate-400 mt-auto">' + esc(p.name || "Student") + " · " + timeAgo(p.createdAt) + "</div>" +
+    '<div class="flex gap-2 pt-1">' + contact + acts + "</div></div></article>";
+}
+function filtered() {
+  const q = ($("fSearch") ? $("fSearch").value : "").trim().toLowerCase();
+  const cat = $("fCat") ? $("fCat").value : "", loc = $("fLoc") ? $("fLoc").value : "";
+  return posts.filter((p) => {
+    if (tab === "lf" && !(p.type === "lost" || p.type === "found")) return false;
+    if (tab === "bs" && p.type !== "sell") return false;
+    if (tab === "my") { if (!user || p.uid !== user.uid) return false; }
+    else if (p.status === "resolved") return false;
+    if (tab === "lf" && ftype !== "all" && p.type !== ftype) return false;
+    if (cat && p.category !== cat) return false;
+    if (loc && p.location !== loc) return false;
+    if (q && !(p.title + " " + p.description + " " + p.category + " " + p.location).toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderFeed() {
+  if (tab === "admin") return;
+  if (!loaded) { setHTML("feed", skeletons()); return; }
+  if (tab === "my" && !user) { setHTML("feed", emptyState("Log in to see your posts", "Your listings live here once you sign in.", "login")); renderIcons(); return; }
+  const list = filtered();
+  if (!list.length) { setHTML("feed", emptyState("Nothing here yet", tab === "my" ? "You haven't posted anything. Use Post Item to add one." : "No matching listings. Try clearing filters or post the first one.")); renderIcons(); return; }
+  setHTML("feed", list.map((p) => cardHTML(p, tab === "my")).join("")); renderIcons();
+}
+function emptyState(t, m, act) {
+  return '<div class="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl py-14 text-center"><div class="font-bold">' + esc(t) + '</div><div class="text-sm text-slate-500 mt-1">' + esc(m) + "</div>" + (act ? '<button data-act="login" class="mt-4 bg-[#0f172a] text-white text-sm font-bold rounded-xl px-4 py-2">Log In</button>' : "") + "</div>";
+}
+function renderAdmin() {
+  if (tab !== "admin") return;
+  if (!isAdmin()) { setHTML("adminPanel", '<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500">Admins only.</div>'); return; }
+  const bset = new Set(bannedList.map((b) => b.id));
+  const cnt = {}; posts.forEach((p) => { if (p.uid) cnt[p.uid] = (cnt[p.uid] || 0) + 1; });
+  const ulist = userList;
+  const row = (a, b, btn) => '<div class="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-0"><div class="min-w-0 flex-1"><div class="text-sm font-semibold truncate">' + a + '</div><div class="text-xs text-slate-500 truncate">' + b + "</div></div>" + btn + "</div>";
+  const card = (t, body) => '<section class="bg-white rounded-2xl border border-slate-200 p-5"><h3 class="font-extrabold mb-2">' + t + "</h3>" + body + "</section>";
+  const lock = card("Domain lock", '<div class="flex items-center justify-between gap-4"><div class="text-sm text-slate-600"><b>' + (domainLock ? "NITJ Only (@nitj.ac.in)" : "Open Beta (Any Email)") + '</b><br>Controls who can create accounts and post.</div><button id="btnLock" role="switch" aria-checked="' + domainLock + '" class="relative w-14 h-8 rounded-full transition ' + (domainLock ? "bg-emerald-500" : "bg-slate-300") + '"><span class="absolute top-1 left-1 w-6 h-6 bg-white rounded-full shadow transition-transform ' + (domainLock ? "translate-x-6" : "") + '"></span></button></div>');
+  const usersC = card("Users (" + ulist.length + ")", ulist.length ? ulist.map((u) => row(esc(u.name || u.email), esc(u.email) + " · " + (cnt[u.id] || 0) + " post(s)" + (bset.has(u.id) ? " · BANNED" : ""), (user && u.id === user.uid) ? "" : '<div class="flex gap-1.5"><button data-act="clean" data-kind="user" data-id="' + esc(u.id) + '" class="text-xs font-bold border border-red-300 text-red-600 rounded-lg px-2.5 py-1.5">Delete posts</button>' + (bset.has(u.id) ? '<button data-act="unban" data-id="' + esc(u.id) + '" class="text-xs font-bold border border-emerald-500 text-emerald-700 rounded-lg px-2.5 py-1.5">Unblock</button>' : '<button data-act="ban" data-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '" class="text-xs font-bold bg-red-500 text-white rounded-lg px-3 py-1.5">Ban</button>') + "</div>")).join("") : '<div class="text-sm text-slate-500">Users appear here after they log in once.</div>');
+  const banC = card("Banned users (" + bannedList.length + ")", bannedList.length ? bannedList.map((b) => row(esc(b.email || b.id), esc(b.id), '<button data-act="unban" data-id="' + esc(b.id) + '" class="text-xs font-bold border border-emerald-500 text-emerald-700 rounded-lg px-3 py-1.5">Unblock</button>')).join("") : '<div class="text-sm text-slate-500">Nobody is banned.</div>');
+  const allC = card("All listings (" + posts.length + ")", posts.length ? posts.map((p) => row(esc(p.title), esc(badge(p)[1]) + " · " + esc(p.name || "") + " · " + timeAgo(p.createdAt), '<button data-act="del" data-id="' + p.id + '" class="p-2 rounded-lg border border-red-200 text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>')).join("") : '<div class="text-sm text-slate-500">No listings.</div>');
+  const rc = {}; reportList.forEach((x) => { rc[x.postId] = (rc[x.postId] || 0) + 1; });
+  const rep = Object.keys(rc).map((id) => ({ id, n: rc[id], p: posts.find((q) => q.id === id) })).filter((x) => x.p).sort((a, b) => b.n - a.n);
+  const reportsC = card("Reported posts (" + rep.length + ")", rep.length ? rep.map((x) => row(esc(x.p.title), x.n + " report(s) · " + esc(x.p.name || ""), '<div class="flex gap-1.5"><button data-act="dismiss" data-id="' + x.id + '" class="text-xs font-bold border border-slate-300 rounded-lg px-2.5 py-1.5">Dismiss</button><button data-act="del" data-id="' + x.id + '" class="p-2 rounded-lg border border-red-200 text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>')).join("") : '<div class="text-sm text-slate-500">No reports.</div>');
+  const toolsC = card("Cleanup tools", '<div class="flex flex-wrap gap-2"><button data-act="clean" data-kind="resolved" class="text-sm font-bold border border-slate-300 rounded-xl px-3 py-2 hover:bg-slate-50">Delete all Returned / Sold posts</button><button data-act="clean" data-kind="old" class="text-sm font-bold border border-slate-300 rounded-xl px-3 py-2 hover:bg-slate-50">Delete posts older than 30 days</button></div>');
+  const maintC = card("Emergency lockdown", '<div class="flex items-center justify-between gap-4"><div class="text-sm text-slate-600"><b>' + (maintenance ? "Site is PAUSED" : "Site is live") + '</b><br>Pausing hides the site from students and blocks new posts. Only you can still log in.</div><button data-act="maint" class="text-sm font-bold rounded-xl px-4 py-2 text-white ' + (maintenance ? "bg-emerald-600" : "bg-red-600") + '">' + (maintenance ? "Re-open site" : "Pause site now") + "</button></div>");
+  setHTML("adminPanel", maintC + lock + reportsC + toolsC + '<div class="grid md:grid-cols-2 gap-6">' + usersC + banC + "</div>" + allC);
+  on("btnLock", "click", toggleLock); renderIcons();
+}
+function renderAll() { renderStats(); renderFeed(); renderAdmin(); }
+function renderAuthUI() {
+  const a = isAdmin();
+  show("btnLogin", !user); show("userBox", !!user, "flex"); show("adminBadge", a, "inline-flex"); show("tabAdmin", a);
+  setText("uName", user ? (user.displayName || "Student") : ""); setText("uMail", user ? user.email : "");
+  show("banBanner", banned && !a); applyMaint();
+  if (tab === "admin" && !a) setTab("lf"); else renderAll();
+}
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll("#tabs .tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  const adm = t === "admin";
+  show("filters", !adm); show("fType", t === "lf", "flex");
+  if ($("feed")) $("feed").classList.toggle("hidden", adm);
+  if ($("adminPanel")) $("adminPanel").classList.toggle("hidden", !adm);
+  renderAll();
+  if (adm) loadAdminData();
+}
+
+/* ============ AUTH ============ */
+function setAuthTab(t) {
+  authTab = t;
+  document.querySelectorAll(".atab").forEach((b) => { const o = b.dataset.atab === t; b.classList.toggle("bg-white", o); b.classList.toggle("shadow", o); b.classList.toggle("text-slate-500", !o); });
+  show("rowName", t === "signup"); show("rowPass", t !== "reset");
+  setText("btnAuth", { login: "Log In", signup: "Create Account", reset: "Send reset link" }[t]);
+  const p = $("aPass"); if (p) p.autocomplete = t === "login" ? "current-password" : "new-password";
+  show("domainNote", domainLock && t === "signup");
+}
+function friendlyErr(e) {
+  const m = { "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account found for this email.", "auth/email-already-in-use": "An account with this email already exists. Try logging in.", "auth/weak-password": "Password must be at least 6 characters.", "auth/invalid-email": "Enter a valid email address.", "auth/too-many-requests": "Too many attempts. Try again in a few minutes.", "auth/network-request-failed": "Network error. Check your connection.", "permission-denied": "You don't have permission to do that." };
+  return m[e && e.code] || (e && e.message) || "Something went wrong.";
+}
+async function readLock() { try { const s = await db.doc("settings/config").get(); domainLock = !!(s.exists && s.data().domainLock); } catch (e) { /* keep last value */ } }
+async function submitAuth(ev) {
+  ev.preventDefault();
+  if (!fbOK) return toast("Firebase failed to load. Refresh the page.", "error");
+  const btn = $("btnAuth"), email = ($("aEmail").value || "").trim().toLowerCase(), pass = $("aPass") ? $("aPass").value : "", name = $("aName") ? $("aName").value.trim() : "";
+  if (!/^\S+@\S+\.\S+$/.test(email)) return toast("Enter a valid email address.", "error");
+  if (authTab !== "reset" && pass.length < 6) return toast("Password must be at least 6 characters.", "error");
+  if (authTab === "signup" && name.length < 2) return toast("Please enter your name.", "error");
+  setBusy(btn, true, authTab === "login" ? "Signing in..." : authTab === "signup" ? "Creating account..." : "Sending...");
+  try {
+    if (authTab === "reset") {
+      await auth.sendPasswordResetEmail(email);
+      toast("Reset link sent. Check your inbox.", "success"); setAuthTab("login");
+    } else {
+      await readLock();
+      if (domainLock && !email.endsWith(NITJ_DOMAIN)) throw { message: "Only @nitj.ac.in emails are allowed right now." };
+      if (authTab === "signup") {
+        const c = await auth.createUserWithEmailAndPassword(email, pass);
+        await c.user.updateProfile({ displayName: name });
+        user = auth.currentUser;
+        db.doc("users/" + c.user.uid).set({ email: email, name: name, lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+        renderAuthUI(); toast("Welcome, " + name + "!", "success");
+      } else {
+        await auth.signInWithEmailAndPassword(email, pass); toast("Signed in successfully.", "success");
+      }
+      closeM("mAuth"); const f = $("fAuth"); if (f) f.reset();
+    }
+  } catch (e) { toast(friendlyErr(e), "error"); }
+  setBusy(btn, false);
+}
+
+/* ============ LOAD LISTINGS (manual, read-friendly) ============ */
+async function loadListings(mode) {
+  if (!fbOK) { loaded = true; renderAll(); return; }
+  const cat = $("fCat") ? $("fCat").value : "";
+  const rb = $("btnRefresh");
+  if (mode === true && Date.now() - lastFetch < 5000) return toast("Already up to date. Try again in a few seconds.", "info");
+  if (mode === "cached" && cache[cat] && Date.now() - cache[cat].t < 60000) { posts = cache[cat].list; if (!cat) allPosts = posts; loaded = true; renderAll(); return; }
+  if (rb) { rb.disabled = true; rb.classList.add("opacity-60", "animate-pulse"); rb.textContent = "🔄 Refreshing..."; }
+  if (mode !== true) { loaded = false; renderFeed(); }
+  const map = (sn) => sn.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+  const ms = (x) => (x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0);
+  try {
+    const base = db.collection("posts");
+    let list;
+    try {
+      list = map(await (cat ? base.where("category", "==", cat) : base).orderBy("createdAt", "desc").limit(50).get());
+    } catch (e) {
+      if (!cat || !e || e.code !== "failed-precondition") throw e;
+      list = map(await base.where("category", "==", cat).limit(50).get());
+      list.sort((a, b) => ms(b) - ms(a));
+    }
+    posts = list; cache[cat] = { t: Date.now(), list: list }; lastFetch = Date.now();
+    if (!cat) allPosts = list;
+    if (mode === true) toast("Feed refreshed.", "success");
+  } catch (e) {
+    if (e && e.code === "resource-exhausted") toast("Today's free database limit has been reached. Listings will load again tomorrow morning when it resets.", "error");
+    else toast("Could not load posts: " + friendlyErr(e), "error");
+  }
+  loaded = true;
+  if (rb) { rb.disabled = false; rb.classList.remove("opacity-60", "animate-pulse"); rb.textContent = "🔄 Refresh"; }
+  renderAll();
+}
+
+async function checkAdmin(u) {
+  try {
+    await db.doc("admin_check/me").get();
+    if (user && user.uid === u.uid) { adminFlag = true; renderAuthUI(); if (tab === "admin") loadAdminData(); }
+  } catch (e) { /* permission-denied means: not an admin */ }
+}
+async function loadAdminData() {
+  if (!isAdmin() || !fbOK) return;
+  const g = async (c, lim, ord) => { let q = db.collection(c); if (ord) q = q.orderBy(ord, "desc"); const sn = await q.limit(lim).get(); return sn.docs.map((d) => Object.assign({ id: d.id }, d.data())); };
+  try { const r = await Promise.all([g("banned_users", 500), g("users", 500, "lastSeen"), g("reports", 200)]); bannedList = r[0]; userList = r[1]; reportList = r[2]; }
+  catch (e) { toast(e && e.code === "resource-exhausted" ? "Daily free limit reached. Admin data will load again tomorrow." : friendlyErr(e), "error"); }
+  renderAdmin();
+}
+
+function applyMaint() { show("lockdown", maintenance && !isAdmin()); show("lockBar", maintenance && isAdmin()); renderIcons(); }
+async function toggleMaint() {
+  if (!isAdmin()) return;
+  const ok = await confirmBox(maintenance ? "Re-open the site?" : "Pause the whole site?", maintenance ? "Students will be able to use Campus Exchange again." : "Students will see a maintenance screen and new posts are blocked. You can re-open it anytime.", maintenance ? "Re-open" : "Pause site");
+  if (!ok) return; closeM("mConfirm");
+  try { await db.doc("settings/config").set({ maintenance: !maintenance }, { merge: true }); toast(maintenance ? "Site re-opened." : "Site paused for students.", "info"); } catch (e) { toast(friendlyErr(e), "error"); }
+}
+
+/* ============ POSTS ============ */
+function setPType(t) {
+  ptype = t;
+  document.querySelectorAll("#pType .seg").forEach((b) => b.classList.toggle("on", b.dataset.pt === t));
+  show("sellRow", t === "sell");
+  const sr = $("sellRow"); if (sr) sr.classList.toggle("grid", t === "sell");
+}
+function openPost(t) {
+  if (!user) { toast("Log in to post an item.", "info"); setAuthTab("login"); return openM("mAuth"); }
+  if (banned && !isAdmin()) return toast("Your account is restricted from posting.", "error");
+  setPType(t || (tab === "bs" ? "sell" : "lost")); openM("mPost");
+}
+function compress(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error("Could not read image."));
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = () => rej(new Error("Invalid image file."));
+      img.onload = () => {
+        const w = Math.min(500, img.width), h = Math.round(img.height * (w / img.width));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+        let q = 0.7, out = c.toDataURL("image/jpeg", q);
+        while (out.length >= 250000 && q > 0.11) { q = Math.round((q - 0.1) * 10) / 10; out = c.toDataURL("image/jpeg", q); }
+        if (out.length > 700000) return rej(new Error("Image is too large even after compression. Please choose a smaller image."));
+        res(out);
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+async function onFile(ev) {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  try {
+    pImage = await compress(f);
+    const pv = $("pPrev"); if (pv) { pv.src = pImage; pv.classList.remove("hidden"); } show("pPrevTxt", false);
+  } catch (e) {
+    pImage = ""; ev.target.value = ""; const pv = $("pPrev"); if (pv) { pv.classList.add("hidden"); pv.removeAttribute("src"); } show("pPrevTxt", true);
+    toast(e.message, "error");
+  }
+}
+async function submitPost(ev) {
+  ev.preventDefault();
+  if (!user) return toast("Please log in first.", "error");
+  if (banned && !isAdmin()) return toast("Your account is restricted from posting.", "error");
+  const title = $("pTitle").value.trim(), desc = $("pDesc").value.trim(), wa = $("pWa").value.trim();
+  const price = $("pPrice") ? $("pPrice").value : "";
+  if (title.length < 3) return toast("Add a clear title.", "error");
+  if (desc.length < 5) return toast("Add a short description.", "error");
+  if (!/^\d{10}$/.test(wa)) return toast("Enter a valid 10-digit WhatsApp number.", "error");
+  if (pImage.length > 700000) return toast("Image is too large. Please choose a smaller image.", "error");
+  if (ptype === "sell" && (price === "" || Number(price) < 0)) return toast("Enter a price in ₹.", "error");
+  if (!$("pAgree") || !$("pAgree").checked) return toast("Please accept the Terms & Safety Tips to post.", "error");
+  if (Date.now() - lastPost < 30000) return toast("Please wait 30 seconds between posts.", "info");
+  const btn = $("btnPublish"); setBusy(btn, true, "Publishing post...");
+  try {
+    await readLock();
+    if (domainLock && !String(user.email).toLowerCase().endsWith(NITJ_DOMAIN) && !isAdmin()) throw { message: "Posting is limited to @nitj.ac.in accounts right now." };
+    const b = await db.doc("banned_users/" + user.uid).get();
+    if (b.exists && !isAdmin()) throw { message: "Your account is restricted from posting." };
+    const data = { type: ptype, title, category: $("pCat").value, location: $("pLoc").value, description: desc, image: pImage || "", status: "active", uid: user.uid, name: user.displayName || "Student", createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+    if (ptype === "sell") { data.price = Number(price); data.condition = $("pCond").value; }
+    const ref = db.collection("posts").doc();
+    const batch = db.batch();
+    batch.set(ref, data);
+    batch.set(ref.collection("private").doc("contact"), { whatsapp: wa, uid: user.uid });
+    await batch.commit(); lastPost = Date.now();
+    const fc = $("fCat"); if (fc) fc.value = "";
+    await loadListings();
+    toast("Post published!", "success"); closeM("mPost");
+    const f = $("fPost"); if (f) f.reset(); pImage = ""; show("pPrev", false); const pv = $("pPrev"); if (pv) pv.removeAttribute("src"); show("pPrevTxt", true);
+    setTab(ptype === "sell" ? "bs" : "lf");
+  } catch (e) { toast(friendlyErr(e), "error"); }
+  setBusy(btn, false);
+}
+async function deletePost(id) {
+  const ok = await confirmBox("Delete this post?", "This can't be undone.", "Delete"); if (!ok) return;
+  const yes = $("cYes"); closeM("mConfirm");
+  try { const b = db.batch(); b.delete(db.doc("posts/" + id + "/private/contact")); b.delete(db.doc("posts/" + id)); await b.commit(); toast("Post deleted.", "success"); await loadListings(); } catch (e) { toast(friendlyErr(e), "error"); }
+}
+async function resolvePost(id, btn) {
+  setBusy(btn, true, "Saving...");
+  try { await db.doc("posts/" + id).update({ status: "resolved" }); toast("Marked as done.", "success"); await loadListings(); } catch (e) { toast(friendlyErr(e), "error"); setBusy(btn, false); }
+}
+
+/* ============ ADMIN ============ */
+async function banUser(uid, email) {
+  const ok = await confirmBox("Ban " + email + "?", "They won't be able to post until unblocked.", "Ban user"); if (!ok) return;
+  closeM("mConfirm");
+  try { await db.doc("banned_users/" + uid).set({ email: email || "", bannedAt: firebase.firestore.FieldValue.serverTimestamp(), by: user.email }); toast("User banned.", "success"); await loadAdminData(); } catch (e) { toast(friendlyErr(e), "error"); }
+}
+async function unbanUser(uid, btn) {
+  setBusy(btn, true, "...");
+  try { await db.doc("banned_users/" + uid).delete(); toast("User unblocked.", "success"); await loadAdminData(); } catch (e) { toast(friendlyErr(e), "error"); setBusy(btn, false); }
+}
+async function toggleLock() {
+  const b = $("btnLock"); if (b) b.disabled = true;
+  try { await db.doc("settings/config").set({ domainLock: !domainLock }, { merge: true }); toast(!domainLock ? "NITJ Only mode enabled." : "Open Beta mode enabled.", "info"); } catch (e) { toast(friendlyErr(e), "error"); if (b) b.disabled = false; }
+}
+
+async function openWA(id) {
+  const w = window.open("", "_blank");
+  try {
+    const p = posts.find((x) => x.id === id); let num = "";
+    const s = await db.doc("posts/" + id + "/private/contact").get();
+    num = s.exists ? s.data().whatsapp : (p && p.whatsapp);
+    num = String(num || "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(num)) throw { message: "Contact number is not available." };
+    const url = "https://wa.me/91" + num + "?text=" + encodeURIComponent("Hi, I saw your NITJ Campus Exchange post: " + (p ? p.title : ""));
+    if (w) { w.opener = null; w.location.href = url; } else location.href = url;
+  } catch (e) { if (w) w.close(); toast(friendlyErr(e), "error"); }
+}
+async function reportPost(id) {
+  const ok = await confirmBox("Report this post?", "Admins will review it for fake or misleading content.", "Report"); if (!ok) return; closeM("mConfirm");
+  try { await db.doc("reports/" + id + "_" + user.uid).set({ postId: id, uid: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() }); toast("Report sent. Thank you.", "success"); }
+  catch (e) { toast(e && e.code === "permission-denied" ? "You already reported this post." : friendlyErr(e), "error"); }
+}
+async function dismissReports(pid) {
+  try { const b = db.batch(); reportList.filter((x) => x.postId === pid).forEach((x) => b.delete(db.doc("reports/" + x.id))); await b.commit(); toast("Reports dismissed.", "success"); await loadAdminData(); } catch (e) { toast(friendlyErr(e), "error"); }
+}
+async function bulkClean(kind, uid, btn) {
+  if (!isAdmin()) return;
+  const cutoff = Date.now() - 30 * 864e5;
+  let qy = db.collection("posts");
+  qy = kind === "resolved" ? qy.where("status", "==", "resolved") : kind === "old" ? qy.where("createdAt", "<", firebase.firestore.Timestamp.fromMillis(cutoff)) : qy.where("uid", "==", uid);
+  let list = [];
+  try { const sn = await qy.limit(200).get(); list = sn.docs.map((d) => ({ id: d.id })); } catch (e) { return toast(friendlyErr(e), "error"); }
+  if (!list.length) return toast("Nothing to delete.", "info");
+  const ok = await confirmBox("Delete " + list.length + " post(s)?", "This can't be undone.", "Delete"); if (!ok) return; closeM("mConfirm");
+  setBusy(btn, true, "Deleting...");
+  try {
+    for (let i = 0; i < list.length; i += 200) {
+      const b = db.batch();
+      list.slice(i, i + 200).forEach((p) => { b.delete(db.doc("posts/" + p.id + "/private/contact")); b.delete(db.doc("posts/" + p.id)); });
+      await b.commit();
+    }
+    toast(list.length + " post(s) deleted.", "success"); await loadListings();
+  } catch (e) { toast(friendlyErr(e), "error"); }
+  setBusy(btn, false);
+}
+
+/* ============ ERP PREVIEW ============ */
+function setErp(v) {
+  document.body.classList.toggle("erp", v);
+  document.body.classList.toggle("embed", v || EMBED);
+  setText("btnErpTxt", v ? "Exit ERP preview" : "Preview ERP Frame");
+  const b = $("btnErp"); if (b) b.lastChild.textContent = v ? "Exit ERP Preview" : "Preview ERP Frame";
+}
+
+/* ============ WIRING ============ */
+function init() {
+  fillSelects(); setTab("lf"); setAuthTab("login"); setPType("lost");
+  if (EMBED) document.body.classList.add("embed");
+  const ep = $("btnErp"); if (ep && EMBED) ep.classList.add("hidden");
+  renderIcons();
+
+  on("btnLogin", "click", () => { setAuthTab("login"); openM("mAuth"); });
+  on("btnPost", "click", () => openPost());
+  on("btnLogout", "click", async () => { try { await auth.signOut(); toast("Logged out.", "info"); } catch (e) { toast(friendlyErr(e), "error"); } });
+  on("btnErp", "click", () => setErp(!document.body.classList.contains("erp")));
+  on("fAuth", "submit", submitAuth);
+  on("fPost", "submit", submitPost);
+  on("pFile", "change", onFile);
+  on("btnEye", "click", () => { const p = $("aPass"); if (!p) return; const h = p.type === "password"; p.type = h ? "text" : "password"; const b = $("btnEye"); if (b) { b.innerHTML = '<i data-lucide="' + (h ? "eye-off" : "eye") + '" class="w-4 h-4"></i>'; renderIcons(); } });
+  on("btnRefresh", "click", () => loadListings(true));
+  on("btnReopen", "click", toggleMaint);
+  on("btnLockLogin", "click", () => { setAuthTab("login"); openM("mAuth"); });
+  on("fSearch", "input", renderFeed); on("fCat", "change", () => loadListings("cached")); on("fLoc", "change", renderFeed);
+  on("cNo", "click", () => closeM("mConfirm"));
+  on("cYes", "click", () => { if (cbResolve) { const r = cbResolve; cbResolve = null; r(true); } });
+
+  document.addEventListener("click", (e) => {
+    const t = e.target; if (!t || !t.closest) return;
+    const m = t.classList && t.classList.contains("modal") ? t : null; if (m) return closeM(m.id);
+    const cl = t.closest("[data-close]"); if (cl) return closeM(cl.dataset.close);
+    const tb = t.closest("[data-tab]"); if (tb) return setTab(tb.dataset.tab);
+    const at = t.closest("[data-atab]"); if (at) return setAuthTab(at.dataset.atab);
+    const pt = t.closest("[data-pt]"); if (pt) return setPType(pt.dataset.pt);
+    const ft = t.closest("[data-ft]"); if (ft) { ftype = ft.dataset.ft; document.querySelectorAll("#fType .seg").forEach((b) => b.classList.toggle("on", b === ft)); return renderFeed(); }
+    const op = t.closest("[data-open-post]"); if (op) { if (op.dataset.openPost !== "sell") setTab("lf"); else setTab("bs"); return openPost(op.dataset.openPost); }
+    const od = t.closest("[data-open]"); if (od) return openM(od.dataset.open);
+    const ac = t.closest("[data-act]"); if (!ac) return;
+    const a = ac.dataset.act, id = ac.dataset.id;
+    if (a === "login") { setAuthTab("login"); openM("mAuth"); }
+    else if (a === "del") deletePost(id);
+    else if (a === "resolve") resolvePost(id, ac);
+    else if (a === "ban") banUser(id, ac.dataset.email);
+    else if (a === "unban") unbanUser(id, ac);
+    else if (a === "wa") openWA(id);
+    else if (a === "report") reportPost(id);
+    else if (a === "dismiss") dismissReports(id);
+    else if (a === "clean") bulkClean(ac.dataset.kind, id, ac);
+    else if (a === "maint") toggleMaint();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach((m) => closeM(m.id)); });
+
+  if (!fbOK) { loaded = true; renderAll(); return toast("Firebase failed to load. Check your connection.", "error"); }
+
+  db.doc("settings/config").onSnapshot((s) => { domainLock = !!(s.exists && s.data().domainLock); maintenance = !!(s.exists && s.data().maintenance); applyMaint(); show("domainNote", domainLock && authTab === "signup"); renderAdmin(); }, () => {});
+  loadListings();
+
+  auth.onAuthStateChanged((u) => {
+    user = u; banned = false; adminFlag = false;
+    if (unsubBan) { unsubBan(); unsubBan = null; } if (unsubBanAll) { unsubBanAll(); unsubBanAll = null; }
+    if (u) {
+      unsubBan = db.doc("banned_users/" + u.uid).onSnapshot((s) => { banned = s.exists; renderAuthUI(); }, () => {});
+      db.doc("users/" + u.uid).set({ email: u.email, name: u.displayName || "", lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+      checkAdmin(u);
+    } else { bannedList = []; userList = []; reportList = []; }
+    renderAuthUI();
+  });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // TODO: replace with the admin's official college email before deploying
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in ["YOUR_ADMIN_EMAIL@nitj.ac.in"];
+    }
+
+    function notBanned() {
+      return !exists(/databases/$(database)/documents/banned_users/$(request.auth.uid));
+    }
+
+    // Blocks posting when the site is paused, or when NITJ-only mode is on for non-NITJ emails
+    function lockOk() {
+      let p = /databases/$(database)/documents/settings/config;
+      return !exists(p) || (get(p).data.get('maintenance', false) == false
+        && (get(p).data.get('domainLock', false) == false
+            || request.auth.token.email.matches('.*@nitj[.]ac[.]in')));
+    }
+
+    function validPost(d) {
+      return d.keys().hasOnly(['type','title','category','location','description','image','status','uid','name','createdAt','price','condition'])
+        && d.uid == request.auth.uid
+        && d.status == 'active'
+        && d.createdAt == request.time
+        && d.type in ['lost','found','sell']
+        && d.title is string && d.title.size() >= 3 && d.title.size() <= 80
+        && d.description is string && d.description.size() <= 400
+        && d.category in ['Electronics','ID & Keys','Cycles & Hostel','Books & Drafters','Other']
+        && d.location in ['Mega Boys Hostel','Girls Hostel','Central Library','Main Building','Nescafe / Night Canteen','LT Complex','Sports Complex','Shopping Center','Dispensary']
+        && d.image is string && d.image.size() < 700000
+        && (d.image == '' || d.image.matches('data:image/jpeg;base64,.*'))
+        && (d.type != 'sell' || (d.price is number && d.price >= 0 && d.price <= 1000000
+            && d.condition in ['New','Like New','Good','Fair']));
+    }
+
+    match /posts/{id} {
+      allow read: if true;
+      allow create: if signedIn() && notBanned() && lockOk() && validPost(request.resource.data);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'resolved';
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      // WhatsApp number: readable only by logged-in users
+      match /private/{d} {
+        allow read: if signedIn();
+        allow create: if signedIn() && notBanned()
+          && getAfter(/databases/$(database)/documents/posts/$(id)).data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['whatsapp','uid'])
+          && request.resource.data.whatsapp.matches('[0-9]{10}');
+        allow delete: if signedIn()
+          && (get(/databases/$(database)/documents/posts/$(id)).data.uid == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /reports/{rid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && rid == request.resource.data.postId + '_' + request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email;
+      allow read: if isAdmin();
+    }
+
+    match /banned_users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Lets the page detect the admin without putting the admin email in the website code
+    match /admin_check/{d} {
+      allow read: if isAdmin();
+    }
+  }
+}
